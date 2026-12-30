@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movimento 5 Litri</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--red:#d0372e;--paper:#fff;--ink:#181414;--line:#c9c2c0;--hl:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--red);color:var(--ink);font:500 18px/1.2 'Barlow Condensed',Arial Narrow,sans-serif}
+h1{color:#fff;font-weight:800;font-size:clamp(28px,5vw,48px);margin:8px 12px}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:0 12px 16px;align-items:flex-start}
+#wrap{flex:3 1 620px;overflow-x:auto}
+#board{display:grid;grid-template-columns:repeat(9,minmax(76px,1fr));grid-template-rows:repeat(8,minmax(78px,auto));background:var(--paper);min-width:690px}
+.c{border:1px solid var(--line);padding:3px 4px;font-size:13px;line-height:1.05;position:relative;padding-bottom:20px}
+.c b{display:block;font-size:17px;font-weight:800}
+.c.on{background:var(--hl)}
+.pawns{position:absolute;bottom:2px;left:2px;display:flex;flex-wrap:wrap;gap:2px}
+.p{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 0 0 1px var(--ink)}
+aside{flex:1 1 280px;background:var(--paper);padding:14px;border-radius:6px}
+button,input{font:inherit;padding:10px 14px;border-radius:4px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
+button{cursor:pointer;font-weight:800}
+button.main{background:var(--ink);color:#fff;font-size:22px;width:100%}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hl)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#die{font-size:80px;line-height:1;text-align:center}
+.txt{font-size:26px;font-weight:800;margin:6px 0;white-space:pre-line}
+ul{list-style:none;padding:0}li{display:flex;gap:8px;align-items:center;margin:4px 0}
+#qr{margin:8px 0}
+#phone{max-width:420px;margin:0 auto;padding:0 12px}
+#phone aside{width:100%}
+</style>
+</head>
+<body>
+<h1>Movimento 5 Litri</h1>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const T=`Bevono tutti|Bevi tu e la persona più vicina a te|Beve solo la persona più vicina a te|Beve la persona di fronte a te|Vai sul 32|Bevi|Bevono tutti quelli di fronte a te||Scegli con chi vuoi bere|Bevono i maschi|Beve la persona a sinistra|Dici chi berrà x2|Purtroppo bevi e vai su START|Bevono il più vicino e il più lontano alla meta|Beve la ragazza che indichi|Bevi tu e la persona che per prima ride|Bevi e salti un turno||Bevono le ragazze|Bevi e tiri di nuovo|Quando finisce l'alcol vai tu a comprarlo|Bevi tante volte quanti occhi sono puntati su di te|Se esce 1, 2 o 3 bevi|Se esce 4, 5 o 6 bevi|Bevi|Bevono quelli la cui età è un numero pari|Bevono quelli la cui età è un numero dispari||Bevi x2 oppure vai al 9|Bevi|Se esce pari, bevi tu; se esce dispari, bevono gli altri|Scegli due persone che devono bere|Scegli tre persone che devono bere|Bevi e scegli chi va al 6|Torni al 6|Bevi|Bevono tutte le persone davanti a te||Se devi andare in bagno bevi x3|Bevi tanto quanto ti esce sul dado|Bevi|Tutti lanciano il dado: a chi esce 1, beve|Bevono quelli che hanno una sorella|Bevi e la persona alla tua sinistra sceglie chi beve con te|Per non lasciare la casella vuota, bevi|Se canti, bevono gli altri; se non canti, bevi tu|Se reciti, bevono gli altri; se non reciti, bevi tu||Torni al 7 e tiri di nuovo|Scegli chi torna allo START e beve|Bevono i due che stanno sulla tua sinistra|Beve il più piccolo e sceglie chi beve con lui|Bevono i vicini sia a destra che a sinistra|Beve la persona sulla destra e sceglie chi beve con lui|Tirano tutti: a chi esce 6, beve|Bevi e te ne torni sull'11|Chi lancia dispari, beve||Tirano tutti: se esce 3, torna allo START e bevi|Chi non canta beve|Beve chi indossa occhiali o lenti a contatto|Quanto tiri tanto torni indietro|Chi indossa una t-shirt, beve|Se bevi x3, gli altri devono bere x5|Tutti tornano indietro di 1, fanno la missione e pausa di 2 min|Chi non canta, beve|Tutte le persone di fronte a te bevono x2||Scegli due che si baciano, se non eseguono bevono x3|Quelli senza occhiali né lenti bevono`.split('|');
+const txt=n=>n==0?'START':n==71?'SEI UN DRAGO':T[n-1];
+const COL=['#1f6fd1','#1a8f4c','#8e3bbd','#e07b00','#d0372e','#008c95','#c2367a','#555','#7a4a21','#111'];
+const $=id=>document.getElementById(id), d6=()=>1+Math.random()*6|0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const room=new URLSearchParams(location.search).get('room');
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+let S={players:[],turn:0,die:'🎲',card:null,started:false};
+
+/* ---------- card condivisa tra schermo e telefoni ---------- */
+function cardHTML(mine){
+  const p=S.players[S.turn]; if(!p)return '';
+  const c=S.card;
+  const btns=c?c.b:['Tira il dado'];
+  return `<div id="die">${S.die}</div><div><span class="p" style="background:${COL[S.turn]}"></span> Turno di <b>${esc(p.name)}</b></div>
+  ${c?`<div class="txt">${esc(c.t)}</div>`:''}
+  ${mine?`<div class="btns">${btns.map((l,i)=>`<button class="${btns.length==1?'main':''}" data-b="${i}">${esc(l)}</button>`).join('')}</div>`:'<p>Aspetta il tuo turno.</p>'}`;
+}
+
+/* ================= TELEFONO ================= */
+if(room){
+  let conn,me=-1,name=load('m5l-name')||'';
+  $('app').innerHTML='<div id="phone"><aside id="ph"></aside></div>';
+  const form=msg=>{$('ph').innerHTML=`<p>${msg}</p><input id="nm" maxlength="14" placeholder="Il tuo nome" value="${esc(name)}"> <button id="go">Entra</button>`;
+    $('go').onclick=()=>{name=$('nm').value.trim();if(!name)return;save('m5l-name',name);connect()}};
+  function connect(){
+    $('ph').textContent='Collegamento in corso…';
+    const peer=new Peer();
+    peer.on('error',()=>form('Stanza non trovata. Controlla che il tabellone sia aperto e riprova.'));
+    peer.on('open',()=>{
+      conn=peer.connect('m5l-'+room);
+      conn.on('open',()=>conn.send({join:name}));
+      conn.on('data',m=>{
+        if(m.full)return form('Il tavolo è pieno.');
+        S=m.S;me=m.me;const p=S.players[me];
+        $('ph').innerHTML=`<p><b>${esc(p.name)}</b>, casella ${p.pos}: ${esc(txt(p.pos))}</p>`+cardHTML(me==S.turn);
+        $('ph').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>conn.send({b:+b.dataset.b,v:S.v}));
+      });
+      conn.on('close',()=>form('Collegamento perso. Rientra con lo stesso nome.'));
+    });
+  }
+  form('Entra nella partita con il tuo telefono.');
+}
+
+/* ================= TABELLONE ================= */
+else{
+  try{S=JSON.parse(load('m5l-state'))||S}catch(e){}
+  S.card=null;
+  let code=load('m5l-code');
+  if(!code){code=Math.random().toString(36).slice(2,7);save('m5l-code',code)}
+  let actions=[],conns=[];
+  $('app').innerHTML='<main><div id="wrap"><div id="board"></div></div><aside><div id="play"></div><ul id="list"></ul><div id="setup"></div></aside></main>';
+
+  // spirale 9x8 come sull'originale: parte in basso a sinistra
+  const pos=[];{let x=0,y=7,dx=1,dy=0;const seen=new Set();
+    for(let i=0;i<72;i++){pos.push([x,y]);seen.add(x+','+y);
+      let nx=x+dx,ny=y+dy;
+      if(nx<0||nx>8||ny<0||ny>7||seen.has(nx+','+ny)){[dx,dy]=[dy,-dx];nx=x+dx;ny=y+dy}
+      x=nx;y=ny}}
+
+  const lobby=`<hr><input id="nm" maxlength="14" placeholder="Nome giocatore"> <button id="add">Aggiungi</button>
+    <div class="btns"><button id="reset">Nuova partita</button></div>
+    <p>Controller sul telefono (facoltativo): inquadra il codice.</p><div id="qr"></div><small id="url"></small>`;
+  $('setup').innerHTML=lobby;
+  const url=location.href.split(/[?#]/)[0]+'?room='+code;
+  $('url').textContent=url;
+  if(window.QRCode)new QRCode($('qr'),{text:url,width:140,height:140});
+
+  const add=n=>{if(S.players.length>=10)return -1;S.players.push({name:n,pos:0,skip:false});return S.players.length-1};
+  $('add').onclick=()=>{const n=$('nm').value.trim();if(n){add(n);$('nm').value='';render()}};
+  $('nm').onkeydown=e=>{if(e.key=='Enter')$('add').click()};
+  let armed=false;
+  $('reset').onclick=e=>{
+    if(!armed){armed=true;e.target.textContent='Tocca ancora per azzerare';return}
+    armed=false;e.target.textContent='Nuova partita';
+    S.players=[];conns=[];S.turn=0;S.die='🎲';S.card=null;render()};
+
+  function show(t,list){ // list: [[etichetta, funzione]]
+    actions=list.map(a=>a[1]);S.card={t,b:list.map(a=>a[0])};render();
+  }
+  const done=(t)=>show(t,[['Fatto, passa il turno',next]]);
+  function next(){
+    S.card=null;S.die='🎲';
+    for(let i=0;i<20;i++){S.turn=(S.turn+1)%S.players.length;const p=S.players[S.turn];
+      if(!p.skip)break;p.skip=false}
+    render();
+  }
+  const roll=()=>{const v=d6();S.die='⚀⚁⚂⚃⚄⚅'[v-1];return v};
+  const go=(p,n)=>p.pos=Math.max(0,Math.min(71,n));
+  const all=()=>S.players.map(p=>[p,d6()]);
+  const list=r=>r.map(([p,v])=>`${p.name}: ${v}`).join('\n');
+  const who=r=>r.map(x=>x[0].name).join(', ')||'nessuno';
+  const pick=(t,fn)=>show(t,S.players.filter((_,i)=>i!=S.turn).map(p=>[p.name,()=>fn(p)]).concat([['Salta',next]]));
+
+  function land(n){
+    const p=S.players[S.turn], t=n+'. '+(txt(n)||'Casella libera');
+    if(n==71)return show('🐉 SEI UN DRAGO!\n'+p.name+' ha vinto.',[['Chiudi',next]]);
+    const jump={5:32,35:6,56:11,13:0};
+    if(n in jump)return show(t,[[jump[n]?'Vai al '+jump[n]:'Torna allo START',()=>{go(p,jump[n]);next()}]]);
+    if(n==17){p.skip=true;return done(t)}
+    if(n==20)return show(t,[['Bevuto, ritira',()=>{S.card=null;render()}]]);
+    if(n==29)return show(t,[['Bevo x2',next],['Vado al 9',()=>{go(p,9);next()}]]);
+    if(n==34)return pick(t+'\nChi va al 6?',q=>{go(q,6);next()});
+    if(n==50)return pick(t+'\nChi torna allo START?',q=>{go(q,0);next()});
+    if(n==49)return show(t,[['Vai al 7 e ritira',()=>{go(p,7);S.card=null;render()}]]);
+    if([23,24,31,40].includes(n))return show(t,[['Tira per la penitenza',()=>{const v=roll();
+      done(n==23?(v<4?'Bevi!':'Salvo.'):n==24?(v>3?'Bevi!':'Salvo.'):n==31?(v%2?'Bevono gli altri!':'Bevi tu!'):'Bevi '+v+'!')}]]);
+    const group={42:v=>v==1,55:v=>v==6,57:v=>v%2==1,59:v=>v==3}[n];
+    if(group)return show(t,[['Tirano tutti',()=>{const r=all(),hit=r.filter(x=>group(x[1]));
+      if(n==59)hit.forEach(x=>go(x[0],0));
+      done(list(r)+'\nBevono: '+who(hit))}]]);
+    if(n==62)return show(t,[['Tira e torna indietro',()=>{const v=roll();go(p,n-v);done('Indietro di '+v)}]]);
+    if(n==65)return show(t,[['Tutti indietro di 1',()=>{S.players.forEach(q=>go(q,q.pos-1));
+      const end=Date.now()+120000;
+      const tick=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));
+        if(!S.card||!S.card.pause)return;
+        S.card.t=`Missione e pausa: ${s/60|0}:${String(s%60).padStart(2,'0')}`;render();if(s)setTimeout(tick,1000)};
+      done('');S.card.pause=true;tick()}]]);
+    done(t);
+  }
+
+  function press(i){
+    if(S.card)return actions[i]&&actions[i]();
+    const p=S.players[S.turn];if(!p)return;
+    go(p,p.pos+roll());land(p.pos);
+  }
+
+  function render(){
+    S.v=(S.v||0)+1;
+    $('board').innerHTML=pos.map(([x,y],n)=>`<div class="c ${S.players[S.turn]?.pos==n&&S.card?'on':''}" style="grid-column:${x+1};grid-row:${y+1}"><b>${n==0||n==71?'':n}</b>${esc(txt(n)||'')}
+      <span class="pawns">${S.players.map((p,i)=>p.pos==n?`<span class="p" style="background:${COL[i]}">${esc(p.name[0].toUpperCase())}</span>`:'').join('')}</span></div>`).join('');
+    $('play').innerHTML=S.players.length?cardHTML(true):'<div class="txt">Aggiungi i giocatori per iniziare.</div>';
+    $('play').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>press(+b.dataset.b));
+    $('list').innerHTML=S.players.map((p,i)=>`<li><span class="p" style="background:${COL[i]}"></span>${esc(p.name)}: casella ${p.pos}${p.skip?' (salta)':''}</li>`).join('');
+    save('m5l-state',JSON.stringify({...S,card:null,die:'🎲'}));
+    conns.forEach(c=>c.open&&c.send({S,me:c.me}));
+  }
+
+  if(window.Peer){
+    const peer=new Peer('m5l-'+code);
+    peer.on('connection',c=>{
+      c.on('data',m=>{
+        if(typeof m.join=='string'){
+          const n=m.join.slice(0,14)||'?';
+          let i=S.players.findIndex(p=>p.name.toLowerCase()==n.toLowerCase());
+          if(i<0)i=add(n);
+          if(i<0)return c.send({full:1});
+          c.me=i;conns=conns.filter(x=>x.me!=i).concat(c);render();
+        }else if(c.me==S.turn&&m.v==S.v)press(m.b);
+      });
+    });
+    peer.on('disconnected',()=>peer.reconnect());
+  }
+  render();
+}
+</script>
+</body>
+</html>
